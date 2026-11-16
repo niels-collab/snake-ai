@@ -4,9 +4,8 @@ pygame.joystick.init()
 parser = argparse.ArgumentParser()
 parser.add_argument("--reset", action="store_true")
 parser.add_argument("--ghost", action="store_true")
-parser.add_argument("--test", action="store_true")
 parser.add_argument("--size", required=False, default=10)
-parser.add_argument("--speed", required=False, default=5)
+parser.add_argument("--speed", required=False, default=5) # if you set it to 5 it will do nothing
 args = parser.parse_args()
 
 screen_size = (640,480)
@@ -31,7 +30,6 @@ high_scores = []
 highscore_index = 0
 reset = args.reset
 ghost = args.ghost if args.size == 10 else True
-test = args.test if args.size == 10 and not ghost else True
 new_highscore = False
 hue = 0
 rainbow = pygame.Color(0,0,0)
@@ -100,7 +98,7 @@ def Move(direction):
             Win()
         else:
             NewApple()
-        if not test:
+        if args.speed == 5:
             speed = min(speed * 1.1, max_speed)
         FRAME_TIME = 1000/speed
         new_highscore = True if lenght-3 > high_scores[highscore_index] else False
