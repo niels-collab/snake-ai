@@ -3,6 +3,10 @@ pygame.init()
 pygame.joystick.init()
 parser = argparse.ArgumentParser()
 parser.add_argument("--reset", action="store_true")
+parser.add_argument("--ghost", action="store_true")
+parser.add_argument("--test", action="store_true")
+parser.add_argument("--size", required=False, default=10)
+parser.add_argument("--speed", required=False, default=5)
 args = parser.parse_args()
 
 screen_size = (640,480)
@@ -19,13 +23,15 @@ started = False
 current_direction = (1,0)
 lenght = 3
 elapsed_time = 0
-speed = 5
+speed = int(args.speed)
 checkerboard = pygame.surface.Surface((screen_size))
 max_speed = 7.81
 next_direction = []
 high_scores = []
 highscore_index = 0
 reset = args.reset
+ghost = args.ghost if args.size == 10 else True
+test = args.test if args.size == 10 and not ghost else True
 new_highscore = False
 hue = 0
 rainbow = pygame.Color(0,0,0)
@@ -42,7 +48,7 @@ RED = pygame.Color.from_normalized((1, 0, 0))
 WHITE = pygame.Color.from_normalized((1, 1, 1))
 DARK_GRAY = pygame.Color.from_normalized((0.1, 0.1, 0.1))
 BLACK = pygame.Color.from_normalized((0, 0, 0))
-BLOCK_SIZE = 10
+BLOCK_SIZE = int(args.size)
 BORDER = 100
 EDGE_WIDTH = 3
 BLOCK_WIDTH = int((screen.get_width() - 2 * BORDER)/BLOCK_SIZE)
@@ -77,26 +83,28 @@ def Move(direction):
     head_x, head_y= snake[0]
     dx, dy = direction
     new_head = (head_x + dx, head_y + dy)
-    if new_head != apple:
-        snake.pop()
-    else:
-        global lenght, new_highscore, speed, FRAME_TIME
-        if lenght== BLOCK_WIDTH * BLOCK_HEIGHT:
-            Win()
-        else:
-            NewApple()
-        lenght += 1
-        speed = min(speed * 1.1, max_speed)
-        FRAME_TIME = 1000/speed
-        new_highscore = True if lenght-3 > high_scores[highscore_index] else False
-        high_scores[highscore_index] = max(high_scores[highscore_index], lenght - 3)
     if new_head in snake:
         Reset()
         return True
     if new_head[0] < 0 or new_head[1] > 0 or new_head[0] > BLOCK_WIDTH -1 or new_head[1] < -BLOCK_HEIGHT + 1:
         Reset()
         return True
-    snake.insert(0, new_head)
+    if new_head != apple:
+        snake.insert(0, new_head)
+        snake.pop()
+    else:
+        global lenght, new_highscore, speed, FRAME_TIME
+        lenght += 1
+        snake.insert(0, new_head)
+        if lenght== BLOCK_WIDTH * BLOCK_HEIGHT:
+            Win()
+        else:
+            NewApple()
+        if not test:
+            speed = min(speed * 1.1, max_speed)
+        FRAME_TIME = 1000/speed
+        new_highscore = True if lenght-3 > high_scores[highscore_index] else False
+        high_scores[highscore_index] = max(high_scores[highscore_index], lenght - 3)
     return False
 
 def NewApple():
@@ -128,7 +136,7 @@ def Reset():
     snake.clear()
     next_direction.clear()
     for _ in range(3):
-        segment = (0, 0)
+        segment = (BLOCK_WIDTH/2, -BLOCK_HEIGHT/2)
         snake.append(segment)
     while True:
         mousepos = pygame.mouse.get_pos()
@@ -139,7 +147,10 @@ def Reset():
             if event.type == pygame.MOUSEBUTTONDOWN:
                 for button in SPEED_BUTTONS:
                     if button.left <= mousepos[0] <= button.right and button.top <= mousepos[1] <= button.bottom:
-                        speed = BASE_SPEEDS[SPEED_BUTTONS.index(button)]
+                        if args.speed == 5:
+                            speed = BASE_SPEEDS[SPEED_BUTTONS.index(button)]
+                        else:
+                            speed = int(args.speed)
                         max_speed = BASE_SPEEDS[SPEED_BUTTONS.index(button)+2]
                         FRAME_TIME = 1000/speed
                         current_direction = (1,0)
@@ -187,8 +198,9 @@ def Load():
     Reset()
 
 def Save():
-    with open("saves.json","w") as save_file:
-        json.dump(high_scores, save_file,indent=4)
+    if not ghost:
+        with open("saves.json","w") as save_file:
+            json.dump(high_scores, save_file,indent=4)
 
 def DrawScore():
     scoresurface = text_small.render(f"Score: {lenght - 3} Highscore: {high_scores[highscore_index]}", False, WHITE if not new_highscore else rainbow)
