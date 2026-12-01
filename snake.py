@@ -1,4 +1,4 @@
-import pygame, sys, time, random, json, argparse
+import pygame, sys, time, random, json, argparse, snake_ai_agent
 pygame.init()
 pygame.joystick.init()
 parser = argparse.ArgumentParser()
@@ -8,6 +8,7 @@ parser.add_argument("--size", required=False, default=10)
 parser.add_argument("--speed", required=False, default=5) # if you set it to 5 it will do nothing
 args = parser.parse_args()
 
+run_by_ai = False
 screen_size = (640,480)
 screen = pygame.display.set_mode(screen_size)
 name = "Snake Game!!"
@@ -64,10 +65,16 @@ SPEED_BUTTONS = [pygame.Rect(BORDER, 0 * BUTTON_HEIGHT + BORDER + BUTTON_OFFSET[
 
 
 def CheckMovement(current_direction, direction_buffer):
-    if direction_buffer:
-        current_direction = direction_buffer.pop(0)
-    if Move(current_direction):
-        return (1, 0)
+    if run_by_ai:
+        direction, chose_move = snake_ai_agent.GetMove()
+        opposite = (-current_direction[0], -current_direction[1])
+        if chose_move and direction != opposite:
+            current_direction = direction
+    else:
+        if direction_buffer:
+            current_direction = direction_buffer.pop(0)
+        if Move(current_direction):
+            return (1, 0)
     return current_direction
 
 def UpdateRainbow(speed = 1):
@@ -115,18 +122,73 @@ def NewApple():
             apple = candidate
             return
 
-def Win():
-    screen.fill(BLACK)
-    winscreen = text.render("You Won!", False, RED)
-    winrect = winscreen.get_rect()
-    screenrect = screen.get_rect()
-    winrect.center = screenrect.center
-    screen.blit(winscreen, winrect)
-    pygame.display.flip()
-    time.sleep(2)
-    pygame.quit()
-    sys.exit()
-
+def GameLoop():
+    global elapsed_time, current_direction
+    while True:
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                Save()
+                pygame.quit()
+                sys.exit(0)
+            if event.type == pygame.KEYDOWN:
+                key_directions = {
+                    pygame.K_w: (0, 1),
+                    pygame.K_d: (1, 0),
+                    pygame.K_s: (0, -1),
+                    pygame.K_a: (-1, 0),
+                }
+                requested = key_directions.get(event.key)
+                if requested is not None and len(next_direction) < 2:
+                    previous = next_direction[-1] if next_direction else current_direction
+                    opposite = (-previous[0], -previous[1])
+                    if requested != previous and requested != opposite:
+                        next_direction.append(requested)
+            if event.type == pygame.JOYAXISMOTION and joystick is not None:
+                x = joystick.get_axis(0)
+                y = joystick.get_axis(1)
+                dead_zone = 0.5
+                requested = None
+                if abs(x) > dead_zone or abs(y) > dead_zone:
+                    if abs(x) > abs(y):
+                        requested = (1, 0) if x > 0 else (-1, 0)
+                    else:
+                        requested = (0, -1) if y > 0 else (0, 1)
+                if requested is not None and len(next_direction) < 2:
+                    previous = next_direction[-1] if next_direction else current_direction
+                    opposite = (-previous[0], -previous[1])
+                    if requested != previous and requested != opposite:
+                        next_direction.append(requested)
+            if event.type == pygame.JOYHATMOTION and joystick is not None:
+                x, y = event.value
+                requested = None
+                if y != 0:
+                    requested = (0, y)
+                elif x != 0:
+                    requested = (x,0)
+                if requested is not None and len(next_direction) < 2:
+                    previous = next_direction[-1] if next_direction else current_direction
+                    opposite = (-previous[0], -previous[1])
+                    if requested != previous and requested != opposite:
+                        next_direction.append(requested)
+        elapsed_time += clock.get_time()
+        if elapsed_time >= FRAME_TIME:
+            current_direction = CheckMovement(current_direction, next_direction)
+            elapsed_time -= FRAME_TIME
+        screen.fill((0,0,0))
+        screen.blit(checkerboard,(0,0))
+        DrawScore()
+        UpdateRainbow()
+        for i in snake:
+            segment = pygame.Rect(BORDER + (i[0] * BLOCK_SIZE), BORDER + (-i[1] * BLOCK_SIZE), BLOCK_SIZE, BLOCK_SIZE)
+            pygame.draw.rect(screen, GREEN, segment)
+        pygame.draw.rect(screen, RED, pygame.Rect(BORDER + (apple[0] * BLOCK_SIZE), BORDER - (apple[1] * BLOCK_SIZE), BLOCK_SIZE, BLOCK_SIZE))
+        pygame.draw.rect(screen, WHITE, (BORDER-EDGE_WIDTH, 
+                                         BORDER-EDGE_WIDTH, 
+                                         (screen.width - 2 * BORDER) + (2 * EDGE_WIDTH), 
+                                         (screen.height - 2 * BORDER) + (2 * EDGE_WIDTH)),
+                                         EDGE_WIDTH)
+        pygame.display.flip()
+        clock.tick(FPS)
 def Reset():
     global speed, FRAME_TIME, current_direction, lenght, highscore_index, lenght, high_scores, new_highscore, max_speed
     Save()
@@ -155,7 +217,7 @@ def Reset():
                         lenght = 3
                         highscore_index = SPEED_BUTTONS.index(button)
                         new_highscore = False
-                        return
+                        GameLoop()
         screen.fill(BLACK)
         for button in SPEED_BUTTONS:
             color = pygame.Color.from_normalized(BUTTON_COLORS[SPEED_BUTTONS.index(button)]) if SPEED_BUTTONS.index(button) < 4 else rainbow
@@ -167,6 +229,19 @@ def Reset():
         UpdateRainbow(5)
         pygame.display.flip()
         clock.tick(FPS)
+
+def Win():
+    screen.fill(BLACK)
+    winscreen = text.render("You Won!", False, RED)
+    winrect = winscreen.get_rect()
+    screenrect = screen.get_rect()
+    winrect.center = screenrect.center
+    screen.blit(winscreen, winrect)
+    pygame.display.flip()
+    time.sleep(2)
+    pygame.quit()
+    sys.exit()
+
 
 def DrawCheckerboard():
     for row in range(BLOCK_WIDTH):
@@ -180,96 +255,56 @@ def DrawCheckerboard():
             pygame.draw.rect(checkerboard, color , (x, y, BLOCK_SIZE, BLOCK_SIZE))
 
 def Load():
-    global reset
-    if not reset:
-        try:
-            with open("saves.json") as file:
-                save_file = json.load(file)
-                global high_scores
-                high_scores.clear()
-                for x in save_file:
-                    high_scores.append(x)
-        except:
+    global reset, run_by_ai, high_scores
+    if not run_by_ai:
+        if not reset:
+            try:
+                with open("saves.json") as file:
+                    save_file = json.load(file)
+                    high_scores.clear()
+                    for x in save_file:
+                        high_scores.append(x)
+            except:
+                high_scores = [0,0,0,0,0]
+        else:
             high_scores = [0,0,0,0,0]
+        Reset()
     else:
-        high_scores = [0,0,0,0,0]
-    Reset()
+        if not reset:
+            try:
+                with open("saves_ai.json") as file:
+                    save_file = json.load(file)
+                    high_scores.clear()
+                    for x in save_file:
+                        high_scores.append(x)
+            except:
+                high_scores = [0,0,0,0,0]
+        else:
+            high_scores = [0,0,0,0,0]
+        snake.clear()
+        next_direction.clear()
+        for x in range(3):
+            segment = (BLOCK_WIDTH/2-x, -BLOCK_HEIGHT/2-x)
+            snake.append(segment)
+        GameLoop()
 
 def Save():
-    if not ghost:
+    if ghost:
+        return
+    if not run_by_ai:
         with open("saves.json","w") as save_file:
             json.dump(high_scores, save_file,indent=4)
-
+            return
+    else:
+        with open("saves_ai.json","w") as save_file:
+            json.dump(high_scores, save_file,indent=4)
+            return
+    
 def DrawScore():
     scoresurface = text_small.render(f"Score: {lenght - 3} Highscore: {high_scores[highscore_index]}", False, WHITE if not new_highscore else rainbow)
     scorerect = scoresurface.get_rect()
     scorerect.topleft = (10,10)
     screen.blit(scoresurface, scorerect)
-
-DrawCheckerboard()
-Load()
-while True:
-    for event in pygame.event.get():
-        if event.type == pygame.QUIT:
-            Save()
-            pygame.quit()
-            sys.exit(0)
-        if event.type == pygame.KEYDOWN:
-            key_directions = {
-                pygame.K_w: (0, 1),
-                pygame.K_d: (1, 0),
-                pygame.K_s: (0, -1),
-                pygame.K_a: (-1, 0),
-            }
-            requested = key_directions.get(event.key)
-            if requested is not None and len(next_direction) < 2:
-                previous = next_direction[-1] if next_direction else current_direction
-                opposite = (-previous[0], -previous[1])
-                if requested != previous and requested != opposite:
-                    next_direction.append(requested)
-        if event.type == pygame.JOYAXISMOTION and joystick is not None:
-            x = joystick.get_axis(0)
-            y = joystick.get_axis(1)
-            dead_zone = 0.5
-            requested = None
-            if abs(x) > dead_zone or abs(y) > dead_zone:
-                if abs(x) > abs(y):
-                    requested = (1, 0) if x > 0 else (-1, 0)
-                else:
-                    requested = (0, -1) if y > 0 else (0, 1)
-            if requested is not None and len(next_direction) < 2:
-                previous = next_direction[-1] if next_direction else current_direction
-                opposite = (-previous[0], -previous[1])
-                if requested != previous and requested != opposite:
-                    next_direction.append(requested)
-        if event.type == pygame.JOYHATMOTION and joystick is not None:
-            x, y = event.value
-            requested = None
-            if y != 0:
-                requested = (0, y)
-            elif x != 0:
-                requested = (x,0)
-            if requested is not None and len(next_direction) < 2:
-                previous = next_direction[-1] if next_direction else current_direction
-                opposite = (-previous[0], -previous[1])
-                if requested != previous and requested != opposite:
-                    next_direction.append(requested)
-    elapsed_time += clock.get_time()
-    if elapsed_time >= FRAME_TIME:
-        current_direction = CheckMovement(current_direction, next_direction)
-        elapsed_time -= FRAME_TIME
-    screen.fill((0,0,0))
-    screen.blit(checkerboard,(0,0))
-    DrawScore()
-    UpdateRainbow()
-    for i in snake:
-        segment = pygame.Rect(BORDER + (i[0] * BLOCK_SIZE), BORDER + (-i[1] * BLOCK_SIZE), BLOCK_SIZE, BLOCK_SIZE)
-        pygame.draw.rect(screen, GREEN, segment)
-    pygame.draw.rect(screen, RED, pygame.Rect(BORDER + (apple[0] * BLOCK_SIZE), BORDER - (apple[1] * BLOCK_SIZE), BLOCK_SIZE, BLOCK_SIZE))
-    pygame.draw.rect(screen, WHITE, (BORDER-EDGE_WIDTH, 
-                                     BORDER-EDGE_WIDTH, 
-                                     (screen.width - 2 * BORDER) + (2 * EDGE_WIDTH), 
-                                     (screen.height - 2 * BORDER) + (2 * EDGE_WIDTH)),
-                                     EDGE_WIDTH)
-    pygame.display.flip()
-    clock.tick(FPS)
+if __name__ == "__main__":
+    DrawCheckerboard()
+    Load()
