@@ -125,51 +125,52 @@ def NewApple():
 def GameLoop():
     global elapsed_time, current_direction
     while True:
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                Save()
-                pygame.quit()
-                sys.exit(0)
-            if event.type == pygame.KEYDOWN:
-                key_directions = {
-                    pygame.K_w: (0, 1),
-                    pygame.K_d: (1, 0),
-                    pygame.K_s: (0, -1),
-                    pygame.K_a: (-1, 0),
-                }
-                requested = key_directions.get(event.key)
-                if requested is not None and len(next_direction) < 2:
-                    previous = next_direction[-1] if next_direction else current_direction
-                    opposite = (-previous[0], -previous[1])
-                    if requested != previous and requested != opposite:
-                        next_direction.append(requested)
-            if event.type == pygame.JOYAXISMOTION and joystick is not None:
-                x = joystick.get_axis(0)
-                y = joystick.get_axis(1)
-                dead_zone = 0.5
-                requested = None
-                if abs(x) > dead_zone or abs(y) > dead_zone:
-                    if abs(x) > abs(y):
-                        requested = (1, 0) if x > 0 else (-1, 0)
-                    else:
-                        requested = (0, -1) if y > 0 else (0, 1)
-                if requested is not None and len(next_direction) < 2:
-                    previous = next_direction[-1] if next_direction else current_direction
-                    opposite = (-previous[0], -previous[1])
-                    if requested != previous and requested != opposite:
-                        next_direction.append(requested)
-            if event.type == pygame.JOYHATMOTION and joystick is not None:
-                x, y = event.value
-                requested = None
-                if y != 0:
-                    requested = (0, y)
-                elif x != 0:
-                    requested = (x,0)
-                if requested is not None and len(next_direction) < 2:
-                    previous = next_direction[-1] if next_direction else current_direction
-                    opposite = (-previous[0], -previous[1])
-                    if requested != previous and requested != opposite:
-                        next_direction.append(requested)
+        if not run_by_ai:
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    Save()
+                    pygame.quit()
+                    sys.exit(0)
+                if event.type == pygame.KEYDOWN:
+                    key_directions = {
+                        pygame.K_w: (0, 1),
+                        pygame.K_d: (1, 0),
+                        pygame.K_s: (0, -1),
+                        pygame.K_a: (-1, 0),
+                    }
+                    requested = key_directions.get(event.key)
+                    if requested is not None and len(next_direction) < 2:
+                        previous = next_direction[-1] if next_direction else current_direction
+                        opposite = (-previous[0], -previous[1])
+                        if requested != previous and requested != opposite:
+                            next_direction.append(requested)
+                if event.type == pygame.JOYAXISMOTION and joystick is not None:
+                    x = joystick.get_axis(0)
+                    y = joystick.get_axis(1)
+                    dead_zone = 0.5
+                    requested = None
+                    if abs(x) > dead_zone or abs(y) > dead_zone:
+                        if abs(x) > abs(y):
+                            requested = (1, 0) if x > 0 else (-1, 0)
+                        else:
+                            requested = (0, -1) if y > 0 else (0, 1)
+                    if requested is not None and len(next_direction) < 2:
+                        previous = next_direction[-1] if next_direction else current_direction
+                        opposite = (-previous[0], -previous[1])
+                        if requested != previous and requested != opposite:
+                            next_direction.append(requested)
+                if event.type == pygame.JOYHATMOTION and joystick is not None:
+                    x, y = event.value
+                    requested = None
+                    if y != 0:
+                        requested = (0, y)
+                    elif x != 0:
+                        requested = (x,0)
+                    if requested is not None and len(next_direction) < 2:
+                        previous = next_direction[-1] if next_direction else current_direction
+                        opposite = (-previous[0], -previous[1])
+                        if requested != previous and requested != opposite:
+                            next_direction.append(requested)
         elapsed_time += clock.get_time()
         if elapsed_time >= FRAME_TIME:
             current_direction = CheckMovement(current_direction, next_direction)
