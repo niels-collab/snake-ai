@@ -1,4 +1,5 @@
-import pygame, sys, time, random, json, argparse, snake_ai_agent
+import pygame, sys, time, random, json, argparse
+lazy import snake_ai_agent
 pygame.init()
 pygame.joystick.init()
 parser = argparse.ArgumentParser()
@@ -43,6 +44,7 @@ pygame.display.set_icon(icon)
 FPS = 60
 FRAME_TIME = 1000/speed
 GREEN = pygame.Color.from_normalized((0, 0.8, 0))
+DARK_GREEN = pygame.Color.from_normalized((0, 0.7, 0))
 RED = pygame.Color.from_normalized((1, 0, 0))
 WHITE = pygame.Color.from_normalized((1, 1, 1))
 DARK_GRAY = pygame.Color.from_normalized((0.1, 0.1, 0.1))
@@ -66,10 +68,13 @@ SPEED_BUTTONS = [pygame.Rect(BORDER, 0 * BUTTON_HEIGHT + BORDER + BUTTON_OFFSET[
 
 def CheckMovement(current_direction, direction_buffer):
     if run_by_ai:
-        direction, chose_move = snake_ai_agent.GetMove()
+        direction = snake_ai_agent.GetMove()
         opposite = (-current_direction[0], -current_direction[1])
-        if chose_move and direction != opposite:
+        if direction != opposite:
             current_direction = direction
+        if Move(current_direction):
+            return (1, 0)
+        return current_direction
     else:
         if direction_buffer:
             current_direction = direction_buffer.pop(0)
@@ -88,23 +93,22 @@ def Move(direction):
     head_x, head_y= snake[0]
     dx, dy = direction
     new_head = (head_x + dx, head_y + dy)
+    if new_head != apple:
+        snake.pop()
     if new_head in snake:
         Reset()
         return True
-    if new_head[0] < 0 or new_head[1] > 0 or new_head[0] > BLOCK_WIDTH -1 or new_head[1] < -BLOCK_HEIGHT + 1:
+    elif new_head[0] < 0 or new_head[1] > 0 or new_head[0] > BLOCK_WIDTH -1 or new_head[1] < -BLOCK_HEIGHT + 1:
         Reset()
         return True
-    if new_head != apple:
-        snake.insert(0, new_head)
-        snake.pop()
     else:
         global lenght, new_highscore, speed, FRAME_TIME
-        lenght += 1
+        if new_head == apple:
+            lenght += 1
+            NewApple()
         snake.insert(0, new_head)
         if lenght== BLOCK_WIDTH * BLOCK_HEIGHT:
             Win()
-        else:
-            NewApple()
         if args.speed == 5:
             speed = min(speed * 1.1, max_speed)
         FRAME_TIME = 1000/speed
@@ -171,7 +175,7 @@ def GameLoop():
                         opposite = (-previous[0], -previous[1])
                         if requested != previous and requested != opposite:
                             next_direction.append(requested)
-        elapsed_time += clock.get_time()
+        elapsed_time += min(clock.get_time(), 100)
         if elapsed_time >= FRAME_TIME:
             current_direction = CheckMovement(current_direction, next_direction)
             elapsed_time -= FRAME_TIME
@@ -181,7 +185,7 @@ def GameLoop():
         UpdateRainbow()
         for i in snake:
             segment = pygame.Rect(BORDER + (i[0] * BLOCK_SIZE), BORDER + (-i[1] * BLOCK_SIZE), BLOCK_SIZE, BLOCK_SIZE)
-            pygame.draw.rect(screen, GREEN, segment)
+            pygame.draw.rect(screen, GREEN if snake.index(i) % 2 == 0 else DARK_GREEN, segment)
         pygame.draw.rect(screen, RED, pygame.Rect(BORDER + (apple[0] * BLOCK_SIZE), BORDER - (apple[1] * BLOCK_SIZE), BLOCK_SIZE, BLOCK_SIZE))
         pygame.draw.rect(screen, WHITE, (BORDER-EDGE_WIDTH, 
                                          BORDER-EDGE_WIDTH, 
@@ -190,8 +194,9 @@ def GameLoop():
                                          EDGE_WIDTH)
         pygame.display.flip()
         clock.tick(FPS)
+
 def Reset():
-    global speed, FRAME_TIME, current_direction, lenght, highscore_index, lenght, high_scores, new_highscore, max_speed
+    global speed, FRAME_TIME, current_direction, lenght, highscore_index, lenght, high_scores, new_highscore, max_speed, elapsed_time
     Save()
     NewApple()
     snake.clear()
@@ -207,7 +212,7 @@ def Reset():
                 sys.exit()
             if event.type == pygame.MOUSEBUTTONDOWN:
                 for button in SPEED_BUTTONS:
-                    if button.left <= mousepos[0] <= button.right and button.top <= mousepos[1] <= button.bottom:
+                    if button.collidepoint(event.pos):
                         if args.speed == 5:
                             speed = BASE_SPEEDS[SPEED_BUTTONS.index(button)]
                         else:
@@ -218,6 +223,7 @@ def Reset():
                         lenght = 3
                         highscore_index = SPEED_BUTTONS.index(button)
                         new_highscore = False
+                        elapsed_time = 0
                         GameLoop()
         screen.fill(BLACK)
         for button in SPEED_BUTTONS:
@@ -306,6 +312,7 @@ def DrawScore():
     scorerect = scoresurface.get_rect()
     scorerect.topleft = (10,10)
     screen.blit(scoresurface, scorerect)
+    
 if __name__ == "__main__":
     DrawCheckerboard()
     Load()
