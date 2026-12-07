@@ -1,3 +1,5 @@
+from tkinter import EW
+
 import pygame, sys, time, random, json, argparse
 lazy import snake_ai_agent
 pygame.init()
@@ -10,13 +12,14 @@ parser.add_argument("--speed", required=False, default=5) # if you set it to 5 i
 args = parser.parse_args()
 
 run_by_ai = False
-screen_size = (640,480)
-screen = pygame.display.set_mode(screen_size)
-name = "Snake Game!!"
-icon = pygame.transform.scale(pygame.image.load("animals_12170977.png"), (32,32))
-clock = pygame.time.Clock()
-text = pygame.font.Font("PressStart2P-Regular.ttf", 30)
-text_small = pygame.font.Font("PressStart2P-Regular.ttf", 15)
+screen_size = None
+screen = None
+name = None
+icon = None
+clock = None
+text = None
+text_small = None
+checkerboard = None
 snake = []
 apple = (10, -10)
 start_direction = (0,1)
@@ -25,7 +28,6 @@ current_direction = (1,0)
 lenght = 3
 elapsed_time = 0
 speed = int(args.speed)
-checkerboard = pygame.surface.Surface((screen_size))
 max_speed = 7.81
 next_direction = []
 high_scores = []
@@ -38,13 +40,12 @@ rainbow = pygame.Color(0,0,0)
 joystick = None
 if pygame.joystick.get_count() > 0:
     joystick = pygame.joystick.Joystick(0)
-pygame.display.set_caption(name)
-pygame.display.set_icon(icon)
+training = True
 
 FPS = 60
 FRAME_TIME = 1000/speed
-GREEN = pygame.Color.from_normalized((0, 0.8, 0))
-DARK_GREEN = pygame.Color.from_normalized((0, 0.7, 0))
+GREEN = pygame.Color("#36be36")
+DARK_GREEN = pygame.Color("#279127")
 RED = pygame.Color.from_normalized((1, 0, 0))
 WHITE = pygame.Color.from_normalized((1, 1, 1))
 DARK_GRAY = pygame.Color.from_normalized((0.1, 0.1, 0.1))
@@ -129,12 +130,12 @@ def NewApple():
 def GameLoop():
     global elapsed_time, current_direction
     while True:
-        if not run_by_ai:
-            for event in pygame.event.get():
-                if event.type == pygame.QUIT:
-                    Save()
-                    pygame.quit()
-                    sys.exit(0)
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                Save()
+                pygame.quit()
+                sys.exit(0)
+            if not run_by_ai:
                 if event.type == pygame.KEYDOWN:
                     key_directions = {
                         pygame.K_w: (0, 1),
@@ -204,38 +205,62 @@ def Reset():
     for _ in range(3):
         segment = (BLOCK_WIDTH/2, -BLOCK_HEIGHT/2)
         snake.append(segment)
-    while True:
-        mousepos = pygame.mouse.get_pos()
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                pygame.quit()
-                sys.exit()
-            if event.type == pygame.MOUSEBUTTONDOWN:
-                for button in SPEED_BUTTONS:
-                    if button.collidepoint(event.pos):
-                        if args.speed == 5:
-                            speed = BASE_SPEEDS[SPEED_BUTTONS.index(button)]
-                        else:
-                            speed = int(args.speed)
-                        max_speed = BASE_SPEEDS[SPEED_BUTTONS.index(button)+2]
-                        FRAME_TIME = 1000/speed
-                        current_direction = (1,0)
-                        lenght = 3
-                        highscore_index = SPEED_BUTTONS.index(button)
-                        new_highscore = False
-                        elapsed_time = 0
-                        GameLoop()
-        screen.fill(BLACK)
-        for button in SPEED_BUTTONS:
-            color = pygame.Color.from_normalized(BUTTON_COLORS[SPEED_BUTTONS.index(button)]) if SPEED_BUTTONS.index(button) < 4 else rainbow
-            pygame.draw.rect(screen, color, button, 3, border_radius=10)
-            buttonsurface = text_small.render(f"Speed: {SPEED_BUTTONS.index(button)+1} Highscore: {high_scores[SPEED_BUTTONS.index(button)]}", False, WHITE)
-            buttonrect = buttonsurface.get_rect()
-            buttonrect.center = button.center
-            screen.blit(buttonsurface, buttonrect)
-        UpdateRainbow(5)
-        pygame.display.flip()
-        clock.tick(FPS)
+    if not run_by_ai:
+        while True:
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    pygame.quit()
+                    sys.exit()
+                if event.type == pygame.MOUSEBUTTONDOWN:
+                    for button in SPEED_BUTTONS:
+                        if button.collidepoint(event.pos):
+                            if args.speed == 5:
+                                speed = BASE_SPEEDS[SPEED_BUTTONS.index(button)]
+                            else:
+                                speed = int(args.speed)
+                            max_speed = BASE_SPEEDS[SPEED_BUTTONS.index(button)+2]
+                            FRAME_TIME = 1000/speed
+                            current_direction = (1,0)
+                            lenght = 3
+                            highscore_index = SPEED_BUTTONS.index(button)
+                            new_highscore = False
+                            elapsed_time = 0
+                            GameLoop()
+            screen.fill(BLACK)
+            for button in SPEED_BUTTONS:
+                color = pygame.Color.from_normalized(BUTTON_COLORS[SPEED_BUTTONS.index(button)]) if SPEED_BUTTONS.index(button) < 4 else rainbow
+                pygame.draw.rect(screen, color, button, 3, border_radius=10)
+                buttonsurface = text_small.render(f"Speed: {SPEED_BUTTONS.index(button)+1} Highscore: {high_scores[SPEED_BUTTONS.index(button)]}", False, WHITE)
+                buttonrect = buttonsurface.get_rect()
+                buttonrect.center = button.center
+                screen.blit(buttonsurface, buttonrect)
+            UpdateRainbow(5)
+            pygame.display.flip()
+            clock.tick(FPS)
+    else:
+        speed = 5
+        max_speed = 7.81
+        FRAME_TIME = 1000/speed
+        current_direction = (1,0)
+        lenght = 3
+        highscore_index = 0
+        new_highscore = False
+        elapsed_time = 0
+        GameLoop()
+
+def init():
+    global screen, clock, text, text_small, checkerboard
+    screen_size = (640,480)
+    screen = pygame.display.set_mode(screen_size)
+    name = "Snake Game!!"
+    icon = pygame.transform.scale(pygame.image.load("animals_12170977.png"), (32,32))
+    clock = pygame.time.Clock()
+    text = pygame.font.Font("PressStart2P-Regular.ttf", 30)
+    text_small = pygame.font.Font("PressStart2P-Regular.ttf", 15)
+    checkerboard = pygame.surface.Surface((screen_size))
+    pygame.display.set_caption(name)
+    pygame.display.set_icon(icon)
+    return
 
 def Win():
     screen.fill(BLACK)
@@ -264,6 +289,7 @@ def DrawCheckerboard():
 def Load():
     global reset, run_by_ai, high_scores
     if not run_by_ai:
+        init()
         if not reset:
             try:
                 with open("saves.json") as file:
@@ -313,6 +339,27 @@ def DrawScore():
     scorerect.topleft = (10,10)
     screen.blit(scoresurface, scorerect)
     
+def TrainAi():
+    def reset():
+            global lenght, current_direction
+            lenght = 3
+            snake.clear
+            for x in range(3):
+                segment = (BLOCK_WIDTH/2-x, -BLOCK_HEIGHT/2-x)
+                snake.append(segment)
+            current_direction = (1,0)
+    reset()
+    while True:
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                pygame.quit()
+                sys.exit()
+        hx, hy = snake[-1]
+        move = snake_ai_agent.GetMove()
+        hx = move[0];hy = move[1]
+        snake.append((hx,hy))
+        
 if __name__ == "__main__":
+    TrainAi()
     DrawCheckerboard()
     Load()

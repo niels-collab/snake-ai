@@ -13,9 +13,7 @@ def Setup():
     model = snake_ai_model.SnakeModel()
     print(model)
     snake.run_by_ai = True
-    snake.DrawCheckerboard()
-    
-    snake.Load()
+    snake.TrainAi()
 
 def GetState():
     body = snake.snake
